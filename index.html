@@ -1,0 +1,642 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>My Terrace</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=DM+Sans:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one screen. A night map you walk down, then a dark floor plan you walk around. Cards float over the stage. */
+:root{
+  color-scheme:dark;
+  --ink:#0b121c;        /* night sky / page */
+  --land:#111c2a;       /* off-campus ground */
+  --campus:#11292f;     /* campus ground */
+  --road:#263850;       /* streets */
+  --panel:#162435;      /* cards */
+  --line:#2c4058;       /* card borders */
+  --fg:#e9eff6;
+  --muted:#93a6bb;
+  --pin:#ff5b4d;        /* map-pin red: the one accent */
+  --lamp:#ffd27a;       /* warm light */
+  --paper:#f4f1e6;      /* receipt */
+  --paper-ink:#1c1b18;
+  --display:"Bricolage Grotesque","Avenir Next","Segoe UI",sans-serif;
+  --body:"DM Sans","Helvetica Neue",Arial,sans-serif;
+  --mono:"DM Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--ink);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.45;overflow:hidden}
+#app{height:100%;display:flex;flex-direction:column}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
+
+.hud{display:flex;align-items:center;gap:12px;padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));border-bottom:1px solid var(--line);background:var(--ink);flex-wrap:wrap}
+.hud h1{font-family:var(--display);font-size:18px;font-weight:700;margin:0;letter-spacing:-.01em}
+.hud .clock{font-family:var(--mono);font-size:15px;color:var(--lamp);font-variant-numeric:tabular-nums}
+.hud .where{color:var(--muted);font-size:13px;min-width:0;flex:1}
+.hud .btn{background:transparent;border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:13px;position:relative}
+.hud .btn:hover{border-color:var(--muted)}
+.badge{position:absolute;top:-5px;right:-5px;background:var(--pin);color:#fff;border-radius:999px;font-size:11px;min-width:17px;height:17px;display:grid;place-items:center;font-family:var(--mono)}
+
+.stage{position:relative;flex:1;min-height:0;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+
+.dock{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding-block:14px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));pointer-events:none}
+.dock>*{pointer-events:auto}
+.card{box-sizing:border-box;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;width:min(390px,100%);box-shadow:0 12px 30px rgba(0,0,0,.45);max-height:62vh;overflow:auto}
+.card .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.card h2{font-family:var(--display);font-size:19px;margin:0;font-weight:700;text-wrap:balance}
+.chip{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:1px 9px;color:var(--lamp);white-space:nowrap}
+.card p{margin:8px 0 0}
+.card .big{font-family:var(--display);font-size:22px;font-weight:700;line-height:1.2}
+.card .src{font-size:12px;color:var(--muted);margin-top:10px}
+.card .acts{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.pinico{width:12px;height:12px;border-radius:50% 50% 50% 0;background:var(--pin);transform:rotate(-45deg);flex:none}
+.primary{background:var(--pin);border:0;color:#fff;border-radius:8px;padding:9px 16px;font-weight:700}
+.ghost{background:transparent;border:1px solid var(--line);border-radius:8px;padding:8px 14px}
+.photo{position:relative;margin:-14px -16px 12px;border-radius:10px 10px 0 0;overflow:hidden;background:#000}
+.photo img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover}
+.photo .tag{position:absolute;left:10px;bottom:10px;background:rgba(11,18,28,.82);color:#fff;font-size:12px;padding:2px 9px;border-radius:999px}
+.strip{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:-14px -16px 12px}
+.strip img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
+.strip img:first-child{border-top-left-radius:10px}.strip img:last-child{border-top-right-radius:10px}
+
+#walkBtn{align-self:center;background:var(--fg);color:var(--ink);border:0;border-radius:999px;padding:13px 30px;font-weight:700;font-size:16px;user-select:none;-webkit-user-select:none;touch-action:none}
+#walkBtn.down{background:var(--lamp)}
+#skipBtn{align-self:center;background:rgba(11,18,28,.85);font-size:13.5px}
+.hint{align-self:center;color:var(--muted);font-size:12.5px;background:rgba(11,18,28,.7);padding:2px 10px;border-radius:999px}
+
+.start{position:absolute;inset:0;display:grid;place-items:end start;padding-block:22px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));pointer-events:none}
+.start .card{pointer-events:auto}
+.start h2{font-size:34px;line-height:1.05;letter-spacing:-.02em}
+.byline{color:var(--muted);font-size:13px}
+
+.toast{position:absolute;top:12px;right:max(16px,env(safe-area-inset-right,0px));width:min(320px,calc(100% - 32px));background:#f2f4f7;color:#11161d;border-radius:14px;padding:10px 14px;border:0;text-align:left;box-shadow:0 10px 28px rgba(0,0,0,.5)}
+.toast small{display:block;color:#5a6676;font-size:11.5px;text-transform:uppercase;letter-spacing:.06em}
+.toast b{font-size:15px}
+
+.phone{position:absolute;top:10px;bottom:10px;right:max(16px,env(safe-area-inset-right,0px));width:min(340px,calc(100% - 32px));background:#eef1f5;color:#11161d;border-radius:26px;border:6px solid #05080c;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.6)}
+.phone header{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;font-family:var(--mono);font-size:13px;border-bottom:1px solid #d5dae2}
+.phone header button{border:0;background:#dfe4ea;color:#11161d;border-radius:999px;padding:3px 12px;font-size:13px}
+.phone .scroll{overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+.note{background:#fff;border-radius:12px;padding:10px 12px;font-size:14px}
+.note small{display:block;color:#5a6676;font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px}
+.note .amt{font-family:var(--mono);font-size:22px;font-weight:500}
+.bub{background:#dfe4ea;border-radius:12px 12px 12px 3px;padding:7px 10px;margin-top:6px;max-width:92%}
+.bub.me{background:#2f6fed;color:#fff;border-radius:12px 12px 3px 12px;margin-left:auto;width:fit-content}
+.note .st{color:#b3261e;font-weight:700}
+
+.flyui{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:12px;align-items:center;background:rgba(11,18,28,.9);border:1px solid var(--line);border-radius:999px;padding:5px 6px 5px 16px;font-family:var(--mono);font-size:13.5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.flyui b{font-family:var(--display);font-size:15px}.flyui .ghost{border-radius:999px;padding:4px 12px;font-family:var(--body)}
+.flydone{position:absolute;inset:0;display:grid;place-items:center;padding-block:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));pointer-events:none}.flydone .card{pointer-events:auto}
+.night{position:absolute;inset:0;background:#020406;display:grid;place-items:center;text-align:center;padding:24px}
+.night .t{font-family:var(--mono);font-size:clamp(38px,9vw,72px);color:var(--lamp);font-variant-numeric:tabular-nums}
+.night .l{color:var(--muted);min-height:1.5em;margin-top:8px}
+
+.end{position:absolute;inset:0;overflow:auto;background:var(--ink);padding-block:24px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.end .wrap{max-width:440px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+.receipt{background:var(--paper);color:var(--paper-ink);font-family:var(--mono);font-size:13.5px;padding:22px 20px 26px;clip-path:polygon(0 0,100% 0,100% calc(100% - 8px),96% 100%,92% calc(100% - 8px),88% 100%,84% calc(100% - 8px),80% 100%,76% calc(100% - 8px),72% 100%,68% calc(100% - 8px),64% 100%,60% calc(100% - 8px),56% 100%,52% calc(100% - 8px),48% 100%,44% calc(100% - 8px),40% 100%,36% calc(100% - 8px),32% 100%,28% calc(100% - 8px),24% 100%,20% calc(100% - 8px),16% 100%,12% calc(100% - 8px),8% 100%,4% calc(100% - 8px),0 100%)}
+.receipt .c{text-align:center}
+.receipt h2{font-family:var(--mono);font-size:15px;margin:0;font-weight:500;letter-spacing:.08em}
+.receipt hr{border:0;border-top:1px dashed #8d897c;margin:12px 0}
+.receipt dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:5px 12px}
+.receipt dt{min-width:0}.receipt dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.receipt .no dd{color:#b3261e}
+.receipt .tot{font-size:17px;font-weight:500}
+.receipt .fine{font-size:11.5px;color:#5c594f;margin-top:12px}
+.quote{font-family:var(--display);font-size:22px;line-height:1.25;margin:0;text-wrap:balance}
+
+dialog{background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:12px;padding:20px;max-width:min(620px,calc(100% - 32px));max-height:86vh}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog h2{font-family:var(--display);margin:0 0 10px;font-size:20px}
+dialog li{margin-bottom:9px;padding-left:1.6em;text-indent:-1.6em;list-style:none;overflow-wrap:anywhere}
+dialog ul{padding:0;margin:0}
+dialog a{color:var(--lamp)}
+dialog .fine{color:var(--muted);font-size:13px}
+@media (max-width:520px){.hud .where{flex-basis:100%;order:5}.start h2{font-size:28px}}
+</style>
+
+<div id="app">
+  <div class="hud">
+    <h1>My Terrace</h1>
+    <span class="clock" id="clock">8:00 PM</span>
+    <span class="where" id="where">Geisel Library, UC San Diego</span>
+    <button class="btn" id="phoneBtn" hidden>Phone<span class="badge" id="badge">3</span></button>
+    <button class="btn" id="restartBtn">Restart walk</button>
+    <button class="btn" id="srcBtn">Sources</button>
+  </div>
+
+  <div class="stage" id="stage">
+    <canvas id="cv" aria-label="A small character walks from Geisel Library to an apartment, then around the apartment in the dark."></canvas>
+
+    <div class="start" id="start">
+      <div class="card">
+        <h2>My Terrace</h2>
+        <p>It is 8:00 PM at Geisel Library. Walk home.</p>
+        <p class="byline">A walk-through by Bhajneek Anand. WCWP 100, Fall 2026.</p>
+        <div class="acts"><button class="primary" id="dropBtn">Drop in</button></div>
+      </div>
+    </div>
+
+    <div class="dock" id="dock" hidden>
+      <div class="card" id="card" hidden></div>
+      <span class="hint" id="hint"></span>
+      <button id="walkBtn">Hold to walk</button>
+      <button class="ghost" id="skipBtn">Skip to home</button>
+    </div>
+
+    <button class="toast" id="toast" hidden><small>Resident portal · now</small><b>Rent due: $3,200.00</b></button>
+
+    <div class="phone" id="phone" hidden>
+      <header><span id="phoneClock">8:20</span><button id="phoneClose">Close</button></header>
+      <div class="scroll">
+        <div class="note"><small>Resident portal</small>Rent due<div class="amt">$3,200.00</div>Split: me $1,600 · Kabir $1,600 · one bathroom.</div>
+        <div class="note"><small>Leasing office · before move-in</small>
+          <div class="bub">Your income doesn't qualify.</div>
+          <div class="bub">You'll need a cosigner who makes about $10,000 a month.</div>
+          <div class="bub me">We found one.</div>
+          <div class="bub">Approved. Deposit and rent received.</div>
+        </div>
+        <div class="note"><small>Call · leasing office · after move-in</small>
+          <div class="bub me">Where is the AC?</div>
+          <div class="bub">There is no AC in the unit.</div>
+        </div>
+        <div class="note"><small>Maintenance request</small>Status: <span class="st">Submitted. No reply.</span></div>
+        <div class="note" style="background:transparent;padding:0 4px;color:#5a6676;font-size:12px">Messages are paraphrased from what happened.</div>
+      </div>
+    </div>
+
+    <div class="flyui" id="flyUi" hidden><b>Fly Killer</b><span id="flyCount">100 left</span><span id="flyTime">0:00</span><button class="ghost" id="flyStop">Stop</button></div>
+    <div class="flydone" id="flyDone" hidden><div class="card"><h2 id="flyDoneText"></h2><p>That was one night in our living room.</p><div class="acts"><button class="primary" id="flyBack">Back to the apartment</button></div></div></div>
+
+    <div class="night" id="night" hidden><div><div class="t" id="nightT">11:52 PM</div><div class="l" id="nightL"></div></div></div>
+
+    <div class="end" id="end" hidden>
+      <div class="wrap">
+        <div class="receipt">
+          <div class="c"><h2>TERRACES AT LA JOLLA VILLAGE</h2>8843 Villa La Jolla Dr<br>2 bed · 1 bath · 836 sq ft</div>
+          <hr>
+          <dl>
+            <dt>Monthly rent</dt><dd>$3,200.00</dd>
+            <dt>&nbsp;&nbsp;my half</dt><dd>$1,600.00</dd>
+          </dl>
+          <hr>
+          <dl class="no">
+            <dt>Air conditioning</dt><dd>NOT INCLUDED</dd>
+            <dt>Living room light</dt><dd>NOT INCLUDED</dd>
+            <dt>Hot water, move-in day</dt><dd>COLD</dd>
+            <dt>Washer / dryer in unit</dt><dd>NONE</dd>
+            <dt>Roof over the balcony</dt><dd>NONE</dd>
+            <dt>Water heater</dt><dd>LEAKED</dd>
+            <dt>Flies in the living room, one night</dt><dd>100</dd>
+            <dt>Maintenance reply</dt><dd>PENDING</dd>
+            <dt>Cosigner income needed</dt><dd>~$10,000/MO</dd>
+          </dl>
+          <hr>
+          <dl>
+            <dt>Walk from Geisel</dt><dd>20 MIN</dd>
+            <dt>Scooter to campus</dt><dd>5 MIN</dd>
+            <dt>Food</dt><dd>NEXT DOOR</dd>
+          </dl>
+          <hr>
+          <dl class="tot"><dt>TOTAL DUE</dt><dd>$3,200.00</dd></dl>
+          <div class="fine">Required of a California rental, Civ. Code § 1941.1: heating. Cooling: not listed.</div>
+          <div class="fine" id="seenLine"></div>
+        </div>
+        <p class="quote">It harms students, but it's legal, and the people with power to change it are the ones it doesn't harm.</p>
+        <div class="acts" style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="primary" id="backBtn">Back to the apartment</button>
+          <button class="ghost" id="srcBtn2">Sources</button>
+          <button class="ghost" id="againBtn">Start over from Geisel</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<dialog id="sources">
+  <h2>Works Cited</h2>
+  <ul>
+    <li>California Civil Code. § 1941.1. <i>California Legislative Information</i>, <a href="https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=CIV&sectionNum=1941.1" target="_blank" rel="noopener">leginfo.legislature.ca.gov</a>.</li>
+    <li>Chawla, Kabir. Personal interview. 1 Nov. 2026.</li>
+    <li>Naughten, Sarah. “UCSD Students Face Housing Crisis as Enrollment Rises.” <i>The Triton</i>, 22 Oct. 2021, <a href="https://triton.news/2021/10/ucsd-students-face-housing-crisis-as-enrollment-rises/" target="_blank" rel="noopener">triton.news</a>.</li>
+    <li>Probert, Scotty. “Planning for Failure: How UCSD Created the Housing Crisis.” <i>The Triton</i>, 11 Mar. 2016, <a href="https://triton.news/2016/03/planning-for-failure-how-ucsd-created-the-housing-crisis/" target="_blank" rel="noopener">triton.news</a>.</li>
+    <li>Reyes-Velarde, Alejandra. “Why California Backed Down from Forcing Landlords to Keep Residents Cool.” <i>CalMatters</i>, 29 Aug. 2025, <a href="https://calmatters.org/environment/climate-change/2025/08/renter-protection-heat-cooling-standard/" target="_blank" rel="noopener">calmatters.org</a>.</li>
+  </ul>
+  <p class="fine">Listing photos, floor plan, square footage and listed rent: Terraces at La Jolla Village, <a href="https://www.terracesatlajollavillage.com/gallery/" target="_blank" rel="noopener">terracesatlajollavillage.com</a>, viewed Nov. 2026. Shown here for comparison and comment. The map is hand-drawn and not to scale.</p>
+  <div style="margin-top:14px"><button class="ghost" id="srcClose">Close</button></div>
+</dialog>
+
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d'), stage = $('stage');
+const dk = document.createElement('canvas'), dctx = dk.getContext('2d');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let W = 0, H = 0, dpr = 1;
+function resize(){
+  const r = stage.getBoundingClientRect();
+  dpr = Math.min(2, window.devicePixelRatio || 1);
+  W = Math.max(1, r.width); H = Math.max(1, r.height);
+  cv.width = dk.width = Math.round(W * dpr); cv.height = dk.height = Math.round(H * dpr);
+}
+new ResizeObserver(resize).observe(stage); resize();
+
+const C = { ink:'#0b121c', land:'#111c2a', campus:'#11292f', road:'#263850', bld:'#1b2b3f', bldC:'#17343a', fg:'#e9eff6', muted:'#93a6bb', pin:'#ff5b4d', lamp:'#ffd27a' };
+const F = (px, w = 500) => `${w} ${px}px "DM Sans", "Helvetica Neue", Arial, sans-serif`;
+
+/* ---------- which bedroom is mine: 'top' (left as you walk in) or 'bottom' ---------- */
+const MY_ROOM = 'top';
+
+/* ---------- state ---------- */
+const S = { scene:'start', t:0, p:0, walking:false, phase:0, dropT:0, stop:-1,
+  px:200, py:615, target:null, path:[], pend:null, seen:new Set(), stuck:0, aptT:0 };
+
+/* ---------- MAP ---------- */
+const ROUTE = [[500,232],[500,620],[440,780],[380,900],[380,1050],[380,1585],[335,1600]];
+const SEG = []; let RLEN = 0;
+for (let i = 1; i < ROUTE.length; i++){ const d = Math.hypot(ROUTE[i][0]-ROUTE[i-1][0], ROUTE[i][1]-ROUTE[i-1][1]); SEG.push(d); RLEN += d; }
+function routeAt(p){
+  let d = Math.max(0, Math.min(1, p)) * RLEN;
+  for (let i = 0; i < SEG.length; i++){
+    if (d <= SEG[i] || i === SEG.length - 1){ const k = Math.min(1, d / SEG[i]); return [ROUTE[i][0] + (ROUTE[i+1][0]-ROUTE[i][0])*k, ROUTE[i][1] + (ROUTE[i+1][1]-ROUTE[i][1])*k]; }
+    d -= SEG[i];
+  }
+}
+const STOPS = [
+  { p:0,   pin:[500,200],  name:'Geisel Library', chip:'8:00 PM', lines:['Home is a 20 minute walk south.'] },
+  { p:.13, pin:[255,430],  name:'Campus housing', chip:'Waitlist', lines:['1,100 second-years were put on the waitlist.','More than 700 were still on it on September 15.','I did not get housing either.'], src:'The Triton, 2021' },
+  { p:.3,  pin:[640,150],  name:'Estancia La Jolla Hotel & Spa', chip:'North edge of campus', lines:['A luxury hotel on UC San Diego land.','Ground lease: about $60 million. It runs to 2066.'], src:'Probert, The Triton, 2016' },
+  { p:.5,  pin:null,       name:'Search: near campus, under $1,200', chip:'Student budget: $600 to $1,200', lines:['Cheapest we found near campus: $1,600 each.'], src:'Interview with Kabir Chawla, Nov. 1, 2026' },
+  { p:.8,  pin:[365,1850], name:'The Village', chip:'Food · groceries', lines:['Next door to home.','Kabir says this is the best part of living here.'], src:'Interview with Kabir Chawla, Nov. 1, 2026' },
+];
+const BLD = [ // x,y,w,h,label,campus?
+  [560,500,150,95,'Price Center',1],[180,380,60,46,'',1],[250,380,60,46,'',1],[180,440,60,46,'',1],[250,440,60,46,'',1],[215,500,60,40,'',1],
+  [620,300,110,70,'',1],[330,300,90,60,'',1],[650,660,120,80,'',1],[160,640,130,70,'',1],[560,800,110,60,'',1],[90,880,150,60,'',1],[760,420,100,110,'',1],
+  [450,1140,270,210,'VA Medical Center',0],[90,1130,200,120,'',0],[90,1290,200,130,'',0],[470,1420,220,150,'',0],[470,1620,230,110,'',0],[60,1560,90,150,'',0],
+];
+function rr(x,y,w,h,r){ ctx.beginPath(); ctx.roundRect(x,y,w,h,r); }
+function label(t,x,y,size=13,col=C.muted,align='center',w=500){ ctx.font=F(size,w); ctx.fillStyle=col; ctx.textAlign=align; ctx.textBaseline='middle'; ctx.fillText(t,x,y); }
+function line(pts,w,col,dash){ ctx.beginPath(); pts.forEach((p,i)=> i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])); ctx.lineWidth=w; ctx.strokeStyle=col; ctx.lineJoin=ctx.lineCap='round'; ctx.setLineDash(dash||[]); ctx.stroke(); ctx.setLineDash([]); }
+function glow(x,y,r,a){ const g=ctx.createRadialGradient(x,y,0,x,y,r); g.addColorStop(0,`rgba(255,210,122,${a})`); g.addColorStop(1,'rgba(255,210,122,0)'); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill(); }
+function pin(x,y,on){
+  const b = on && !reduce ? Math.sin(S.t*4)*3 : 0;
+  ctx.fillStyle='rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(x,y,7,3,0,0,7); ctx.fill();
+  ctx.fillStyle = on ? C.pin : '#b9473f';
+  ctx.beginPath(); ctx.arc(x,y-24-b,10,Math.PI*.85,Math.PI*.15); ctx.lineTo(x,y-2-b); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(x,y-25-b,3.6,0,7); ctx.fill();
+}
+function dude(x,y,s,moving,lift=0){
+  const sw = moving ? Math.sin(S.phase)*4 : 0, bob = moving ? Math.abs(Math.sin(S.phase))*1.6 : 0;
+  const sh = Math.max(.35, 1 - lift/500);
+  ctx.fillStyle=`rgba(0,0,0,${.5*sh})`; ctx.beginPath(); ctx.ellipse(x,y,12*s*sh,4.5*s*sh,0,0,7); ctx.fill();
+  ctx.save(); ctx.translate(x, y - lift); ctx.scale(s,s);
+  ctx.fillStyle='#2f4d82'; ctx.fillRect(-8,-13+Math.max(0,sw),7,13-Math.max(0,sw)); ctx.fillRect(1,-13+Math.max(0,-sw),7,13-Math.max(0,-sw));
+  ctx.fillStyle='#e0aa78'; ctx.fillRect(-14,-31-bob+sw*.5,5,14); ctx.fillRect(9,-31-bob-sw*.5,5,14);
+  ctx.fillStyle='#f3c530'; ctx.fillRect(-9,-32-bob,18,20);
+  ctx.fillStyle='#e9b98a'; ctx.fillRect(-8,-48-bob,16,16);
+  ctx.fillStyle='#2a1d14'; ctx.fillRect(-8,-48-bob,16,4);
+  ctx.fillStyle='#1b1b1b'; ctx.fillRect(-4,-41-bob,2.4,2.4); ctx.fillRect(2,-41-bob,2.4,2.4);
+  ctx.restore();
+}
+function drawMap(){
+  const [px,py] = routeAt(S.p);
+  const sc = Math.max(.5, Math.min(1.25, W/720));
+  const cx = 420 + (px-420)*.5, cy = py + (S.scene==='start'||S.scene==='drop' ? 40 : 70);
+  ctx.fillStyle=C.land; ctx.fillRect(0,0,W,H);
+  ctx.save(); ctx.translate(W/2 - cx*sc, H*.42 - cy*sc); ctx.scale(sc,sc);
+  // campus ground
+  ctx.fillStyle=C.campus; rr(-600,-400,2200,1428,0); ctx.fill();
+  // streets
+  line([[-600,1050],[1700,1050]],50,C.road);
+  line([[380,1050],[380,2400]],32,C.road);
+  line([[-600,690],[300,830],[380,900],[700,965],[1700,900]],26,C.road);
+  line([[-600,2060],[1700,2060]],36,C.road);
+  line([[-600,1050],[1700,1050]],1.5,'#3a5273',[14,14]);
+  line([[500,240],[500,620],[440,780],[380,900]],13,'#1c3a40');
+  label('La Jolla Village Dr',760,1050,13,'#7f93aa'); label('Gilman Dr',160,790,12,'#7f93aa'); label('Nobel Dr',760,2060,13,'#7f93aa'); label('Library Walk',548,420,11,'#6f9aa0','left');
+  ctx.save(); ctx.translate(380,1330); ctx.rotate(-Math.PI/2); label('Villa La Jolla Dr',0,0,12,'#7f93aa'); ctx.restore();
+  // buildings
+  for (const [x,y,w,h,t,c] of BLD){ ctx.fillStyle = c ? C.bldC : C.bld; rr(x,y,w,h,5); ctx.fill(); if (t) label(t,x+w/2,y+h/2,12,'#8fa4b8'); }
+  // Geisel
+  ctx.fillStyle='#1d4048'; ctx.beginPath(); [[500,140],[560,170],[575,200],[560,232],[440,232],[425,200],[440,170]].forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle='#2f6068'; ctx.lineWidth=2; ctx.strokeRect(462,172,76,44); glow(500,196,70,.10);
+  label('Geisel Library',500,120,13,'#b9d3d6');
+  // The Village (shops): warm
+  ctx.fillStyle='#2a2a2c'; rr(180,1760,160,190,6); ctx.fill(); rr(420,1790,260,150,6); ctx.fill();
+  for (let i=0;i<5;i++){ glow(196+i*34,1955,26,.16); glow(440+i*52,1945,26,.14); }
+  label('The Village',300,1975,13,C.lamp,'left');
+  // Terraces
+  ctx.fillStyle='#22303f'; rr(170,1530,165,140,6); ctx.fill();
+  for (let r=0;r<4;r++) for (let c=0;c<5;c++){ const mine = r===1 && c===3; const lit = !mine && ((r*7+c*3)%4!==0); ctx.fillStyle = lit ? 'rgba(255,210,122,.75)' : '#0d141d'; ctx.fillRect(186+c*29,1546+r*30,16,14); }
+  label('Terraces at La Jolla Village',252,1512,12,'#c9d5e2');
+  // lamps along the way
+  for (const [lx,ly] of [[520,330],[520,520],[470,700],[405,850],[405,1010],[405,1180],[405,1340],[405,1490]]) glow(lx,ly,46,.13);
+  // route
+  line(ROUTE,4,'rgba(255,91,77,.35)',[2,10]);
+  const done=[ROUTE[0]]; { let d=S.p*RLEN; for (let i=0;i<SEG.length;i++){ if (d>=SEG[i]){ done.push(ROUTE[i+1]); d-=SEG[i]; } else { done.push(routeAt(S.p)); break; } } }
+  if (done.length>1) line(done,4,C.pin);
+  // pins
+  STOPS.forEach((s,i)=>{ if (s.pin && i<=S.stop) pin(s.pin[0],s.pin[1],i===S.stop); });
+  pin(335,1600,S.scene==='arrived');
+  // player
+  let lift = 0;
+  if (S.scene==='start') lift = 150 + (reduce?0:Math.sin(S.t*2)*8);
+  if (S.scene==='drop'){ const k=Math.min(1,S.dropT/.9); lift = 150*(1-k*k); if (k>=1){ const r=(S.dropT-.9)*120; ctx.strokeStyle=`rgba(255,255,255,${Math.max(0,.5-r/90)})`; ctx.lineWidth=2; ctx.beginPath(); ctx.ellipse(px,py,r,r*.4,0,0,7); ctx.stroke(); } }
+  dude(px,py,1.15,S.walking,lift);
+  ctx.restore();
+}
+
+/* ---------- APARTMENT ---------- */
+const top = MY_ROOM === 'top';
+const ROOMS = { // walkable rects
+  living:[170,345,560,320], kitchen:[160,205,120,150], hall:[170,560,150,180],
+  bathDoor:[185,730,50,45], bath:[100,765,150,180],
+  myDoor: top ? [540,300,50,55] : [425,655,50,55],
+  my: top ? [360,45,310,265] : [355,705,375,250],
+};
+const DOORPT = { my: top ? [565,335] : [450,672], bath:[210,752] };
+function zone(x,y){ const i=(r)=>x>=r[0]&&x<=r[0]+r[2]&&y>=r[1]&&y<=r[1]+r[3]; if (i(ROOMS.my)) return 'my'; if (i(ROOMS.bath)) return 'bath'; return 'main'; }
+function walkable(x,y){ for (const k in ROOMS){ const r=ROOMS[k]; if (x>=r[0]&&x<=r[0]+r[2]&&y>=r[1]&&y<=r[1]+r[3]) return true; } return false; }
+function nearest(x,y){ let best=null,bd=1e9; for (const k in ROOMS){ const r=ROOMS[k]; const nx=Math.max(r[0],Math.min(r[0]+r[2],x)), ny=Math.max(r[1],Math.min(r[1]+r[3],y)); const d=Math.hypot(nx-x,ny-y); if (d<bd){bd=d;best=[nx,ny];} } return best; }
+const bedSpot = top ? { x:610, y:130, sx:545, sy:150 } : { x:650, y:840, sx:590, sy:820 };
+const kabirSpot = top ? { x:450, y:668, sx:450, sy:640 } : { x:565, y:322, sx:565, sy:370 };
+const HOT = [
+  { id:'switch', x:330, y:348, sx:330, sy:385, name:'Light switch', img:'img/living.jpg', tag:'The living room, as listed',
+    act:'You flip the switch.', big:'Nothing.', more:'There is no light in this room. We spent the first two nights in the dark, then bought our own.' },
+  { id:'thermo', x:470, y:348, sx:470, sy:385, name:'Thermostat',
+    act:'You look for COOL.', big:'HEAT · OFF', more:'California law lists what a rental must have. Heating is on the list. Cooling is not. A state proposal set an indoor maximum of 82°F, and the number was taken out. Adding a heat pump runs $6,000 to $13,000 a unit, and landlords and tenants disagree about who pays.', src:'Cal. Civ. Code § 1941.1 · CalMatters, 2025' },
+  { id:'ksink', x:172, y:290, sx:215, sy:290, name:'Kitchen sink', img:'img/kitchen.jpg', tag:'The kitchen, as listed',
+    act:'You turn the handle to hot.', big:'Cold.', more:'That was move-in day.' },
+  { id:'closet', x:300, y:742, sx:290, sy:715, name:'Hall closet',
+    act:'You open it, looking for a washer.', big:'Shelves.', more:'No washer or dryer in the unit.' },
+  { id:'bsink', x:190, y:935, sx:190, sy:900, name:'Bathroom', img:'img/bath.jpg', tag:'The bathroom, as listed',
+    act:'One bathroom, two people.', big:'$1,600 each.', more:'The hot water was cold here too.' },
+  { id:'balcony', x:728, y:560, sx:695, sy:560, name:'Balcony door', img:'img/balcony.jpg', tag:'The balcony, as listed',
+    act:'You slide it open for air.', big:'100°F outside. No roof.', more:'Nothing covers the balcony, so when it rains the water comes in. Children screaming. Students screaming.' },
+  { id:'mattress', x:565, y:445, sx:565, sy:505, name:'Air mattress', img:'img/living.jpg', tag:'The living room, as listed',
+    act:'You sit down.', big:'This is the couch.', more:'We use air mattresses in the living room as our couches.' },
+  { id:'flies', x:300, y:465, sx:300, sy:505, name:'Flies', game:true,
+    act:'Something is buzzing in the living room.', big:'100 flies.', more:'One time there were about a hundred of them in here.' },
+  { id:'heater', x:205, y:196, sx:215, sy:228, name:'Water heater closet',
+    act:'You open the storage door.', big:'A puddle.', more:'The water heater had a leak.' },
+  { id:'kabir', ...kabirSpot, name:"Kabir's door",
+    act:'You knock. Kabir is my roommate, an international student.', big:'“This is very different than India and very different than even living on campus.”', more:'Why he stays: it is close. Five minutes to campus on a scooter, food next door. At $1,600 each it was close to the cheapest thing we could find.', src:'Interview with Kabir Chawla, Nov. 1, 2026' },
+  { id:'bed', ...bedSpot, name:'My bed', img:'img/bedroom.jpg', tag:'A bedroom, as listed',
+    act:'No lamps came with the room.', big:'Try to sleep.', more:'', sleep:true },
+];
+const TOTAL = HOT.length + 1; // + phone
+function aptXf(){ const s=Math.min(W/1000,H/1000)*.98; return { s, ox:(W-1000*s)/2, oy:(H-1000*s)/2 }; }
+function fr(a,col){ ctx.fillStyle=col; ctx.fillRect(a[0],a[1],a[2],a[3]); }
+function drawApt(){
+  const {s,ox,oy} = aptXf();
+  ctx.fillStyle='#070b11'; ctx.fillRect(0,0,W,H);
+  ctx.save(); ctx.translate(ox,oy); ctx.scale(s,s);
+  const wall='#aab4bf', wood='#4a3c30', tile='#3a4a52';
+  [[80,20,610,305],[148,193,604,494],[75,740,265,222],[333,683,419,297]].forEach(a=>fr(a,wall));
+  fr([95,35,180,150],'#33302c'); fr([295,35,45,275],'#3b332b'); fr([350,35,330,275],wood);
+  fr([160,205,125,140],wood); fr([160,335,580,340],wood); fr([160,560,165,185],wood);
+  fr([90,755,170,195],tile); fr([265,820,62,130],'#2f3d44'); fr([262,755,65,52],'#3b332b'); fr([345,695,395,273],wood);
+  fr([540,308,50,30],wood); fr([185,742,50,16],wood);
+  // balcony
+  ctx.strokeStyle='#5d6b7a'; ctx.lineWidth=4; ctx.strokeRect(752,545,168,430); fr([754,547,164,426],'#1c232b');
+  fr([738,520,12,90],'#6fa3c7');
+  // doors
+  fr([148,585,12,62],'#8a6a45');                                   // entry
+  top ? fr([425,679,52,12],'#8a6a45') : fr([540,312,52,12],'#8a6a45'); // roommate's door, closed
+  if (!top) { fr([425,683,50,14],wood); }
+  // fixtures
+  fr([160,205,26,140],'#77818c'); fr([164,272,18,34],'#c5ccd3');   // counter, sink
+  fr([100,900,36,48],'#dfe5ea'); fr([160,918,62,30],'#c5ccd3');    // toilet, vanity
+  const b = top ? [560,55,105,150] : [600,770,130,150];
+  fr(b,'#7d8894'); fr([b[0]+8,b[1]+8,b[2]-16,26],'#dfe5ea');       // my bed
+  const lab=(t,x,y)=>label(t,x,y,17,'rgba(233,239,246,.5)','center',700);
+  lab(top?'MY ROOM':"KABIR'S ROOM",470,255); lab(top?"KABIR'S ROOM":'MY ROOM',520,935); lab('LIVING',520,520); lab('KITCHEN',235,180+50);
+  lab('BATH',175,790); lab('STORAGE',185,110); lab('BALCONY',836,930);
+  // water heater and its leak
+  ctx.fillStyle='#8d98a4'; ctx.beginPath(); ctx.arc(240,150,24,0,7); ctx.fill(); label('WH',240,150,13,'#1c232b','center',700);
+  ctx.fillStyle='rgba(111,163,199,.75)'; ctx.beginPath(); ctx.ellipse(205,172,34,13,-.2,0,7); ctx.fill(); ctx.beginPath(); ctx.ellipse(180,160,12,6,0,0,7); ctx.fill();
+  fr([150,187,62,8],'#8a6a45');
+  // rain on the open balcony, water coming in under the door
+  ctx.fillStyle='rgba(111,163,199,.7)'; ctx.beginPath(); ctx.ellipse(700,585,30,44,0,0,7); ctx.fill(); ctx.beginPath(); ctx.ellipse(660,630,14,9,0,0,7); ctx.fill();
+  ctx.strokeStyle='rgba(111,163,199,.55)'; ctx.lineWidth=2;
+  for (let i=0;i<26;i++){ const rx=765+((i*53)%150), ry=560+((i*97+(reduce?0:S.t*260))%400); ctx.beginPath(); ctx.moveTo(rx,ry); ctx.lineTo(rx-4,ry+14); ctx.stroke(); }
+  // air mattresses standing in for couches
+  for (const [mx,my,mw,mh] of [[470,400,190,88],[430,545,180,84]]){
+    ctx.fillStyle='#3f6296'; rr(mx,my,mw,mh,16); ctx.fill(); ctx.strokeStyle='#2c4770'; ctx.lineWidth=3;
+    for (let i=1;i<6;i++){ ctx.beginPath(); ctx.moveTo(mx+mw*i/6,my+8); ctx.lineTo(mx+mw*i/6,my+mh-8); ctx.stroke(); }
+    ctx.fillStyle='#1c2c45'; ctx.beginPath(); ctx.arc(mx+mw-14,my+mh-12,5,0,7); ctx.fill();
+  }
+  // a few of the flies
+  { const f=HOT.find(h=>h.id==='flies'); ctx.fillStyle='#e3e8ee'; for (let i=0;i<8;i++){ const tt=reduce?i:S.t; ctx.fillRect(f.x+Math.cos(tt*3.1+i*1.7)*(18+i*4), f.y+Math.sin(tt*4.3+i*2.3)*(12+i*3), 4, 4); } }
+  dude(S.px,S.py,1.25*Math.max(1,.6/s),S.walking);
+  ctx.restore();
+  // darkness with a phone-flashlight hole
+  dctx.setTransform(1,0,0,1,0,0); dctx.globalCompositeOperation='source-over'; dctx.clearRect(0,0,dk.width,dk.height);
+  dctx.fillStyle='rgba(3,5,9,.86)'; dctx.fillRect(0,0,dk.width,dk.height);
+  dctx.globalCompositeOperation='destination-out';
+  const hx=(ox+S.px*s)*dpr, hy=(oy+(S.py-22)*s)*dpr, R=235*s*dpr;
+  const g=dctx.createRadialGradient(hx,hy,R*.4,hx,hy,R); g.addColorStop(0,'rgba(0,0,0,1)'); g.addColorStop(1,'rgba(0,0,0,0)');
+  dctx.fillStyle=g; dctx.beginPath(); dctx.arc(hx,hy,R,0,7); dctx.fill();
+  ctx.drawImage(dk,0,0,W,H);
+  // things you can still find in the dark
+  ctx.save(); ctx.translate(ox,oy); ctx.scale(s,s);
+  let near=null, nd=85;
+  for (const h of HOT){
+    const d=Math.hypot(h.sx-S.px,h.sy-S.py); if (d<nd){ nd=d; near=h; }
+    const seen=S.seen.has(h.id), pr = reduce?0:(Math.sin(S.t*3+h.x)*.5+.5);
+    ctx.strokeStyle = seen ? 'rgba(147,166,187,.5)' : `rgba(255,210,122,${.55+pr*.4})`; ctx.lineWidth=3/Math.max(s,.5);
+    ctx.beginPath(); ctx.arc(h.x,h.y,(seen?9:10+pr*5)/Math.max(s,.55),0,7); ctx.stroke();
+    if (!seen){ ctx.fillStyle=C.lamp; ctx.beginPath(); ctx.arc(h.x,h.y,4/Math.max(s,.55),0,7); ctx.fill(); }
+  }
+  S.near = near;
+  if (near && !S.cardOpen){ const fs=14/Math.max(s,.55); ctx.font=F(fs,700); const tw=ctx.measureText(near.name).width+18; const lx=Math.max(tw/2+6,Math.min(1000-tw/2-6,near.x)), ly=near.y-30/Math.max(s,.55);
+    ctx.fillStyle='rgba(11,18,28,.9)'; rr(lx-tw/2,ly-fs,tw,fs*2,fs); ctx.fill(); label(near.name,lx,ly,fs,C.fg,'center',700); }
+  // noise coming through the walls
+  if (!reduce) for (const [nx,ny,ph] of [[905,650,0],[640,8,1.7],[40,480,3.1]]){
+    const k=((S.t*.55+ph)%1.6)/1.6;
+    for (let i=0;i<3;i++){ const r=30+((k+i/3)%1)*120; ctx.strokeStyle=`rgba(255,91,77,${.38*(1-((k+i/3)%1))})`; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(nx,ny,r,0,7); ctx.stroke(); }
+  }
+  ctx.restore();
+}
+function stepApt(dt){
+  let dx=0, dy=0;
+  if (!S.cardOpen && $('phone').hidden){
+    if (K.has('arrowleft')||K.has('a')) dx-=1; if (K.has('arrowright')||K.has('d')) dx+=1;
+    if (K.has('arrowup')||K.has('w')) dy-=1; if (K.has('arrowdown')||K.has('s')) dy+=1;
+  }
+  if (dx||dy){ S.path=[]; S.pend=null; }
+  else if (S.path.length){ const [tx,ty]=S.path[0]; const d=Math.hypot(tx-S.px,ty-S.py); if (d<6){ S.path.shift(); if (!S.path.length && S.pend){ const h=S.pend; S.pend=null; openHot(h); } } else { dx=(tx-S.px)/d; dy=(ty-S.py)/d; } }
+  S.walking = !!(dx||dy);
+  if (S.walking){
+    const n=Math.hypot(dx,dy), v=230*dt; const mx=dx/n*v, my=dy/n*v; const bx=S.px, by=S.py;
+    if (walkable(S.px+mx,S.py)) S.px+=mx; if (walkable(S.px,S.py+my)) S.py+=my;
+    S.phase += dt*11;
+    if (Math.hypot(S.px-bx,S.py-by) < v*.2){ S.stuck+=dt; if (S.stuck>.5){ S.path=[]; S.pend=null; S.stuck=0; } } else S.stuck=0;
+  }
+  S.aptT += dt;
+}
+function goTo(x,y,hot){
+  const t = walkable(x,y) ? [x,y] : nearest(x,y); const za=zone(S.px,S.py), zb=zone(t[0],t[1]); const path=[];
+  if (za!==zb){ if (za!=='main') path.push(DOORPT[za]); if (zb!=='main') path.push(DOORPT[zb]); }
+  path.push(t); S.path=path; S.pend=hot||null; S.stuck=0;
+}
+
+/* ---------- cards ---------- */
+const card=$('card'), dock=$('dock');
+function esc(s){ return s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+function showStop(i){
+  const s=STOPS[i]; S.stop=i;
+  card.innerHTML = `<div class="row"><span class="pinico"></span><h2>${esc(s.name)}</h2></div><p><span class="chip">${esc(s.chip)}</span></p>` + s.lines.map(l=>`<p>${esc(l)}</p>`).join('') + (s.src?`<div class="src">${esc(s.src)}</div>`:'');
+  card.hidden=false;
+}
+function showHome(){
+  card.innerHTML = `<div class="strip"><img src="img/living.jpg" alt="Listing photo: staged, sunlit living room"><img src="img/bedroom.jpg" alt="Listing photo: bedroom with two lamps"><img src="img/kitchen.jpg" alt="Listing photo: kitchen"></div>
+  <div class="row"><span class="pinico"></span><h2>Terraces at La Jolla Village</h2></div>
+  <p><span class="chip">8:20 PM · Home</span></p>
+  <p>2 bed · 1 bath · 836 sq ft. Listed at $3,300 a month. We pay $3,200.</p>
+  <p>From the listing: stainless steel appliances, huge patios, wall-width windows.</p>
+  <div class="acts"><button class="primary" id="inBtn">Go inside</button></div>`;
+  card.hidden=false; $('inBtn').onclick=enterApt; $('inBtn').focus();
+}
+function openHot(h){
+  S.seen.add(h.id); S.cardOpen=true; updHud();
+  card.innerHTML = (h.img?`<div class="photo"><img src="${h.img}" alt="${esc(h.tag)}"><span class="tag">${esc(h.tag)}</span></div>`:'') +
+    `<div class="row"><h2>${esc(h.name)}</h2></div><p>${esc(h.act)}</p><p class="big">${esc(h.big)}</p>` + (h.more?`<p>${esc(h.more)}</p>`:'') + (h.src?`<div class="src">${esc(h.src)}</div>`:'') +
+    `<div class="acts">${h.sleep?'<button class="primary" id="sleepBtn">Lie down</button>':''}${h.game?'<button class="primary" id="gameBtn">Swat them</button>':''}<button class="ghost" id="okBtn">${h.sleep?'Not yet':h.game?'Not now':'Keep looking'}</button></div>`;
+  card.hidden=false; $('okBtn').onclick=closeCard; if (h.sleep) $('sleepBtn').onclick=sleep; if (h.game) $('gameBtn').onclick=startFlies; (h.sleep?$('sleepBtn'):h.game?$('gameBtn'):$('okBtn')).focus();
+}
+function closeCard(){ S.cardOpen=false; card.hidden=true; }
+function fmt(min){ let h=20*60+min; const hh=Math.floor(h/60)%24, mm=Math.floor(h%60); const ap=hh>=12?'PM':'AM'; return `${((hh+11)%12)+1}:${String(mm).padStart(2,'0')} ${ap}`; }
+function updHud(){
+  if (S.scene==='apt'){ $('clock').textContent = fmt(20 + Math.floor(S.aptT/6)); $('where').textContent = `Home · outside 100°F · found ${S.seen.size} of ${TOTAL}`; }
+  else if (S.scene==='end'){ $('where').textContent='What $3,200 a month covers'; }
+  else { $('clock').textContent = fmt(Math.round(S.p*20)); $('where').textContent = S.p>=1 ? 'Terraces at La Jolla Village' : S.p>.56 ? 'Villa La Jolla Dr, off campus' : S.p>0 ? 'UC San Diego, walking south' : 'Geisel Library, UC San Diego'; }
+}
+
+/* ---------- FLY KILLER ---------- */
+const bedImg = new Image(); bedImg.src = 'img/living.jpg';
+const FLY = { list:[], trail:[], left:0, time:0, done:false, down:false, last:null };
+function startFlies(){
+  closeCard(); dock.hidden=true; $('phone').hidden=true; $('toast').hidden=true; S.scene='flies';
+  Object.assign(FLY,{ list:[], trail:[], left:100, time:0, done:false, down:false, last:null });
+  for (let i=0;i<100;i++){ const a=Math.random()*6.283, v=70+Math.random()*90; FLY.list.push({ x:30+Math.random()*Math.max(10,W-60), y:70+Math.random()*Math.max(10,H-110), a, v, alive:true, dead:0, ph:Math.random()*7, z:[.65,.8,1,1,1.2,1.5,1.9][i%7] }); }
+  $('flyUi').hidden=false; $('flyDone').hidden=true; updFly();
+}
+function updFly(){ $('flyCount').textContent=`${FLY.left} left`; const t=Math.floor(FLY.time); $('flyTime').textContent=`${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`; }
+function swat(x1,y1,x2,y2){
+  if (FLY.done) return; const dx=x2-x1, dy=y2-y1, L=dx*dx+dy*dy; let n=0;
+  for (const f of FLY.list){ if (!f.alive) continue; let k = L ? ((f.x-x1)*dx+(f.y-y1)*dy)/L : 0; k=Math.max(0,Math.min(1,k));
+    if (Math.hypot(f.x-(x1+dx*k), f.y-(y1+dy*k)) < 22+10*f.z){ f.alive=false; f.dead=.7; FLY.left--; n++; } }
+  if (n){ updFly(); if (FLY.left<=0){ FLY.done=true; $('flyDoneText').textContent=`100 flies in ${$('flyTime').textContent}.`; $('flyDone').hidden=false; $('flyBack').focus(); } }
+}
+function endFlies(){ $('flyUi').hidden=true; $('flyDone').hidden=true; backToApt(); }
+function stepFlies(dt){
+  if (!FLY.done){ const b=FLY.time|0; FLY.time+=dt; if ((FLY.time|0)!==b) updFly(); }
+  for (const f of FLY.list){
+    if (!f.alive){ f.dead=Math.max(0,f.dead-dt); continue; }
+    f.a += (Math.random()-.5)*14*dt + Math.sin(S.t*3+f.ph)*2*dt; f.ph += dt*40;
+    f.x += Math.cos(f.a)*f.v*dt; f.y += Math.sin(f.a)*f.v*dt;
+    if (f.x<14){ f.x=14; f.a=Math.PI-f.a; } if (f.x>W-14){ f.x=W-14; f.a=Math.PI-f.a; }
+    if (f.y<60){ f.y=60; f.a=-f.a; } if (f.y>H-18){ f.y=H-18; f.a=-f.a; }
+  }
+  FLY.trail = FLY.trail.filter(p => S.t-p.t < .22);
+}
+function drawFlies(){
+  ctx.fillStyle='#0a0f16'; ctx.fillRect(0,0,W,H);
+  if (bedImg.complete && bedImg.naturalWidth){ const k=Math.max(W/bedImg.naturalWidth,H/bedImg.naturalHeight), iw=bedImg.naturalWidth*k, ih=bedImg.naturalHeight*k; ctx.drawImage(bedImg,(W-iw)/2,(H-ih)/2,iw,ih); ctx.fillStyle='rgba(8,12,18,.5)'; ctx.fillRect(0,0,W,H); }
+  for (const f of FLY.list){
+    if (!f.alive){ if (f.dead>0){ ctx.fillStyle=`rgba(40,48,30,${f.dead})`; ctx.beginPath(); ctx.ellipse(f.x,f.y,9*f.z,6*f.z,f.a,0,7); ctx.fill(); } continue; }
+    const fl = reduce ? .6 : Math.abs(Math.sin(f.ph));
+    ctx.save(); ctx.translate(f.x,f.y); ctx.rotate(f.a); ctx.scale(f.z,f.z);
+    ctx.fillStyle='rgba(235,240,246,.8)'; ctx.beginPath(); ctx.ellipse(-1,-5-fl*2,6,3+fl*2,-.5,0,7); ctx.fill(); ctx.beginPath(); ctx.ellipse(-1,5+fl*2,6,3+fl*2,.5,0,7); ctx.fill();
+    ctx.fillStyle='#0d0d0d'; ctx.beginPath(); ctx.ellipse(0,0,7,4.2,0,0,7); ctx.fill(); ctx.beginPath(); ctx.arc(7,0,3.2,0,7); ctx.fill();
+    ctx.restore();
+  }
+  if (FLY.trail.length>1){ ctx.lineCap=ctx.lineJoin='round'; for (let i=1;i<FLY.trail.length;i++){ const a=FLY.trail[i-1], b=FLY.trail[i]; ctx.strokeStyle=`rgba(255,255,255,${Math.max(0,1-(S.t-b.t)/.22)})`; ctx.lineWidth=5; ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke(); } }
+  if (FLY.time<3.5 && !FLY.done){ ctx.font=F(15,700); const t='Drag across the flies to swat them', tw=ctx.measureText(t).width+24; ctx.fillStyle='rgba(11,18,28,.88)'; rr(W/2-tw/2,H-52,tw,32,16); ctx.fill(); label(t,W/2,H-36,15,C.fg,'center',700); }
+}
+function flyPt(e){ const r=cv.getBoundingClientRect(); return { x:e.clientX-r.left, y:e.clientY-r.top, t:S.t }; }
+cv.addEventListener('pointerdown',e=>{ if (S.scene!=='flies'||FLY.done) return; const p=flyPt(e); FLY.down=true; FLY.last=p; FLY.trail=[p]; swat(p.x,p.y,p.x,p.y); try{ cv.setPointerCapture(e.pointerId); }catch(_){} });
+cv.addEventListener('pointermove',e=>{ if (S.scene!=='flies'||!FLY.down) return; const p=flyPt(e); swat(FLY.last.x,FLY.last.y,p.x,p.y); FLY.trail.push(p); FLY.last=p; });
+['pointerup','pointercancel'].forEach(n=>cv.addEventListener(n,()=>{ FLY.down=false; }));
+
+/* ---------- flow ---------- */
+function drop(){ $('start').hidden=true; S.scene='drop'; S.dropT=0; }
+function enterApt(){
+  S.scene='apt'; S.px=200; S.py=615; S.path=[]; S.aptT=0; closeCard(); dock.hidden=false; $('walkBtn').hidden=true; $('skipBtn').hidden=true;
+  $('hint').textContent = matchMedia('(pointer:coarse)').matches ? 'Tap a glowing dot to walk to it' : 'Arrow keys or WASD to walk · E to use · or click a glowing dot';
+  $('phoneBtn').hidden=false; updHud();
+  setTimeout(()=>{ if (S.scene==='apt' && !S.seen.has('phone')) $('toast').hidden=false; }, 3500);
+}
+function openPhone(){ $('toast').hidden=true; $('phone').hidden=false; S.seen.add('phone'); $('badge').hidden=true; $('phoneClock').textContent=$('clock').textContent; updHud(); $('phoneClose').focus(); }
+function sleep(){
+  closeCard(); dock.hidden=true; $('phone').hidden=true; $('toast').hidden=true; $('night').hidden=false; S.scene='sleep';
+  const beats=[['11:52 PM','No AC. Balcony door open.'],['1:17 AM','Still 100°F outside.'],['2:40 AM','Someone is still screaming.'],['3:26 AM','Rent due: $3,200.00']];
+  let i=0; const next=()=>{ if (S.scene!=='sleep') return; if (i>=beats.length) return finish(); $('nightT').textContent=beats[i][0]; $('nightL').textContent=beats[i][1]; i++; setTimeout(next, reduce?1400:1900); }; next();
+}
+function finish(){ S.scene='end'; $('night').hidden=true; $('end').hidden=false; $('phoneBtn').hidden=true; $('seenLine').textContent=`You found ${S.seen.size} of ${TOTAL} things in the apartment.`; $('clock').textContent='3:26 AM'; updHud(); $('end').scrollTop=0; }
+function restart(){ $('flyUi').hidden=true; $('flyDone').hidden=true; $('night').hidden=true; $('phone').hidden=true; $('toast').hidden=true; K.clear(); hold=false; Object.assign(S,{scene:'start',p:0,stop:-1,walking:false,path:[],pend:null,aptT:0,cardOpen:false}); S.seen.clear(); $('end').hidden=true; $('start').hidden=false; S.fast=false; dock.hidden=true; card.hidden=true; $('walkBtn').hidden=false; $('skipBtn').hidden=false; $('badge').hidden=false; $('phoneBtn').hidden=true; updHud(); }
+function backToApt(){ $('end').hidden=true; $('night').hidden=true; S.scene='apt'; S.cardOpen=false; card.hidden=true; S.path=[]; S.pend=null; dock.hidden=false; $('walkBtn').hidden=true; $('skipBtn').hidden=true; $('phoneBtn').hidden=false; updHud(); }
+
+/* ---------- input ---------- */
+const K=new Set(); let hold=false;
+const WALKKEYS=[' ','arrowdown','arrowright','arrowup','arrowleft','w','a','s','d'];
+addEventListener('keydown',e=>{
+  const k=e.key.toLowerCase(); if (e.target.closest && e.target.closest('dialog')) return;
+  if (WALKKEYS.includes(k) && (S.scene==='walk'||S.scene==='apt') && !(e.target.tagName==='BUTTON' && k===' ')) e.preventDefault();
+  K.add(k);
+  if (S.scene==='apt'){
+    if (k==='escape'){ if (!$('phone').hidden) $('phone').hidden=true; else closeCard(); }
+    if ((k==='e'||k==='enter') && e.target.tagName!=='BUTTON' && !S.cardOpen && S.near) openHot(S.near);
+  }
+});
+addEventListener('keyup',e=>K.delete(e.key.toLowerCase())); addEventListener('blur',()=>{K.clear();hold=false;});
+const wb=$('walkBtn');
+wb.addEventListener('pointerdown',e=>{ hold=true; wb.classList.add('down'); wb.setPointerCapture(e.pointerId); });
+['pointerup','pointercancel','lostpointercapture'].forEach(n=>wb.addEventListener(n,()=>{ hold=false; wb.classList.remove('down'); }));
+wb.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('pointerdown',e=>{
+  if (S.scene!=='apt' || S.cardOpen) return;
+  const r=cv.getBoundingClientRect(), {s,ox,oy}=aptXf(); const x=(e.clientX-r.left-ox)/s, y=(e.clientY-r.top-oy)/s;
+  let hit=null, hd=Math.max(55,34/s); for (const h of HOT){ const d=Math.hypot(h.x-x,h.y-y); if (d<hd){hd=d;hit=h;} }
+  hit ? goTo(hit.sx,hit.sy,hit) : goTo(x,y);
+});
+$('dropBtn').onclick=drop; $('skipBtn').onclick=()=>{ if (S.scene==='walk') S.fast=true; }; $('phoneBtn').onclick=openPhone; $('toast').onclick=openPhone; $('phoneClose').onclick=()=>{$('phone').hidden=true;};
+$('flyStop').onclick=$('flyBack').onclick=endFlies; $('againBtn').onclick=$('restartBtn').onclick=restart; $('backBtn').onclick=backToApt;
+const dlg=$('sources'); $('srcBtn').onclick=$('srcBtn2').onclick=()=>dlg.showModal(); $('srcClose').onclick=()=>dlg.close();
+
+/* ---------- loop ---------- */
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000); last=now; S.t+=dt;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  if (S.scene==='drop'){ S.dropT+=dt; if (S.dropT>1.5){ S.scene='walk'; dock.hidden=false; $('hint').textContent=matchMedia('(pointer:coarse)').matches?'':'or hold Space'; showStop(0); } }
+  if (S.scene==='walk'){
+    S.walking = hold || WALKKEYS.some(k=>K.has(k));
+    if (S.fast) S.walking=true;
+    if (S.walking){ S.p=Math.min(1,S.p+dt/(S.fast?2.2:36)); S.phase+=dt*(S.fast?26:11); for (let i=S.stop+1;i<STOPS.length;i++) if (S.p>=STOPS[i].p) showStop(i);
+      if (S.p>=1){ S.scene='arrived'; S.walking=false; S.fast=false; $('walkBtn').hidden=true; $('skipBtn').hidden=true; $('hint').textContent=''; showHome(); } updHud(); }
+  }
+  if (S.scene==='flies'){ stepFlies(dt); drawFlies(); }
+  else if (S.scene==='apt'){ stepApt(dt); if ((S.t*2|0)!==((S.t-dt)*2|0)) updHud(); drawApt(); }
+  else if (S.scene!=='end' && S.scene!=='sleep') drawMap();
+  requestAnimationFrame(frame);
+}
+try {
+  const hot = window.claude && window.claude.hot;
+  if (hot && hot.snapshot) hot.snapshot(() => ({ scene:S.scene, p:S.p, px:S.px, py:S.py, aptT:S.aptT, seen:[...S.seen] }));
+  const d = hot && hot.data;
+  if (d && d.scene && d.scene!=='start' && d.scene!=='drop'){
+    $('start').hidden=true; (d.seen||[]).forEach(x=>S.seen.add(x));
+    if (d.scene==='walk'){ S.scene='walk'; S.p=d.p||0; dock.hidden=false; for (let i=0;i<STOPS.length;i++) if (S.p>=STOPS[i].p) showStop(i); }
+    else if (d.scene==='arrived'){ S.p=1; S.stop=STOPS.length-1; S.scene='arrived'; dock.hidden=false; $('walkBtn').hidden=true; $('skipBtn').hidden=true; showHome(); }
+    else { S.p=1; enterApt(); S.px=d.px||200; S.py=d.py||615; S.aptT=d.aptT||0; if (S.seen.has('phone')) $('badge').hidden=true; if (d.scene==='end') finish(); }
+  }
+} catch (e) {}
+updHud(); requestAnimationFrame(frame);
+window.__sim = { S, enterApt, finish, showHome, FLY }; // handy for jumping to a scene while editing
+})();
+</script>
