@@ -58,6 +58,10 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
 .ghost{background:transparent;border:1px solid var(--line);border-radius:8px;padding:8px 14px}
 .photo{position:relative;margin:-14px -16px 12px;border-radius:10px 10px 0 0;overflow:hidden;background:#000}
 .photo img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:2px;margin:-14px -16px 12px;border-radius:10px 10px 0 0;overflow:hidden;background:#000}
+.pair .photo{margin:0;border-radius:0}
+.pair .photo img{aspect-ratio:4/5}
+.photo .tag.mine{background:#c8442f}
 .photo .tag{position:absolute;left:10px;bottom:10px;background:rgba(11,18,28,.82);color:#fff;font-size:12px;padding:2px 9px;border-radius:999px}
 .strip{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:-14px -16px 12px}
 .strip img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
@@ -225,7 +229,7 @@ dialog .fine{color:var(--muted);font-size:13px}
     <li>Probert, Scotty. “Planning for Failure: How UCSD Created the Housing Crisis.” <i>The Triton</i>, 11 Mar. 2016, <a href="https://triton.news/2016/03/planning-for-failure-how-ucsd-created-the-housing-crisis/" target="_blank" rel="noopener">triton.news</a>.</li>
     <li>Reyes-Velarde, Alejandra. “Why California Backed Down from Forcing Landlords to Keep Residents Cool.” <i>CalMatters</i>, 29 Aug. 2025, <a href="https://calmatters.org/environment/climate-change/2025/08/renter-protection-heat-cooling-standard/" target="_blank" rel="noopener">calmatters.org</a>.</li>
   </ul>
-  <p class="fine">Listing photos, floor plan, square footage and listed rent: Terraces at La Jolla Village, <a href="https://www.terracesatlajollavillage.com/gallery/" target="_blank" rel="noopener">terracesatlajollavillage.com</a>, viewed Nov. 2026. Shown here for comparison and comment. The map is hand-drawn and not to scale.</p>
+  <p class="fine">Listing photos, floor plan, square footage and listed rent: Terraces at La Jolla Village, <a href="https://www.terracesatlajollavillage.com/gallery/" target="_blank" rel="noopener">terracesatlajollavillage.com</a>, viewed Nov. 2026. Shown here for comparison and comment. Photos marked in red are my own, taken inside our unit, Nov. 2026. The map is hand-drawn and not to scale.</p>
   <div style="margin-top:14px"><button class="ghost" id="srcClose">Close</button></div>
 </dialog>
 
@@ -364,7 +368,7 @@ function nearest(x,y){ let best=null,bd=1e9; for (const k in ROOMS){ const r=ROO
 const bedSpot = top ? { x:610, y:130, sx:545, sy:150 } : { x:650, y:840, sx:590, sy:820 };
 const kabirSpot = top ? { x:450, y:668, sx:450, sy:640 } : { x:565, y:322, sx:565, sy:370 };
 const HOT = [
-  { id:'switch', x:330, y:348, sx:330, sy:385, name:'Light switch', img:'img/living.jpg', tag:'The living room, as listed',
+  { id:'switch', x:330, y:348, sx:330, sy:385, name:'Light switch', img:'img/living.jpg', tag:'As listed', real:'img/real-living.jpg', rtag:'As we live in it',
     act:'You flip the switch.', big:'Nothing.', more:'There is no light in this room. We spent the first two nights in the dark, then bought our own.' },
   { id:'thermo', x:470, y:348, sx:470, sy:385, name:'Thermostat',
     act:'You look for COOL.', big:'HEAT · OFF', more:'California law lists what a rental must have. Heating is on the list. Cooling is not. A state proposal set an indoor maximum of 82°F, and the number was taken out. Adding a heat pump runs $6,000 to $13,000 a unit, and landlords and tenants disagree about who pays.', src:'Cal. Civ. Code § 1941.1 · CalMatters, 2025' },
@@ -372,11 +376,11 @@ const HOT = [
     act:'You turn the handle to hot.', big:'Cold.', more:'That was move-in day.' },
   { id:'closet', x:300, y:742, sx:290, sy:715, name:'Hall closet',
     act:'You open it, looking for a washer.', big:'Shelves.', more:'No washer or dryer in the unit.' },
-  { id:'bsink', x:190, y:935, sx:190, sy:900, name:'Bathroom', img:'img/bath.jpg', tag:'The bathroom, as listed',
+  { id:'bsink', x:190, y:935, sx:190, sy:900, name:'Bathroom', img:'img/bath.jpg', tag:'As listed', real:'img/real-bath.jpg', rtag:'Ours',
     act:'One bathroom, two people.', big:'$1,600 each.', more:'The hot water was cold here too.' },
   { id:'balcony', x:728, y:560, sx:695, sy:560, name:'Balcony door', img:'img/balcony.jpg', tag:'The balcony, as listed',
     act:'You slide it open for air.', big:'100°F outside. No roof.', more:'Nothing covers the balcony, so when it rains the water comes in. Children screaming. Students screaming.' },
-  { id:'mattress', x:565, y:445, sx:565, sy:505, name:'Air mattress', img:'img/living.jpg', tag:'The living room, as listed',
+  { id:'mattress', x:565, y:445, sx:565, sy:505, name:'Air mattress', img:'img/living.jpg', tag:'As listed', real:'img/real-living.jpg', rtag:'As we live in it',
     act:'You sit down.', big:'This is the couch.', more:'We use air mattresses in the living room as our couches.' },
   { id:'flies', x:300, y:465, sx:300, sy:505, name:'Flies', game:true,
     act:'Something is buzzing in the living room.', big:'100 flies.', more:'One time there were about a hundred of them in here.' },
@@ -384,7 +388,7 @@ const HOT = [
     act:'You open the storage door.', big:'A puddle.', more:'The water heater had a leak.' },
   { id:'kabir', ...kabirSpot, name:"Kabir's door",
     act:'You knock. Kabir is my roommate, an international student.', big:'“This is very different than India and very different than even living on campus.”', more:'Why he stays: it is close. Five minutes to campus on a scooter, food next door. At $1,600 each it was close to the cheapest thing we could find.', src:'Interview with Kabir Chawla, Nov. 1, 2026' },
-  { id:'bed', ...bedSpot, name:'My bed', img:'img/bedroom.jpg', tag:'A bedroom, as listed',
+  { id:'bed', ...bedSpot, name:'My bed', img:'img/bedroom.jpg', tag:'As listed', real:'img/real-bedroom.jpg', rtag:'Mine',
     act:'No lamps came with the room.', big:'Try to sleep.', more:'', sleep:true },
 ];
 const TOTAL = HOT.length + 1; // + phone
@@ -503,7 +507,7 @@ function showHome(){
 }
 function openHot(h){
   S.seen.add(h.id); S.cardOpen=true; updHud();
-  card.innerHTML = (h.img?`<div class="photo"><img src="${h.img}" alt="${esc(h.tag)}"><span class="tag">${esc(h.tag)}</span></div>`:'') +
+  card.innerHTML = (h.real?`<div class="pair"><div class="photo"><img src="${h.img}" alt="Listing photo"><span class="tag">${esc(h.tag)}</span></div><div class="photo"><img src="${h.real}" alt="My own photo of the same room"><span class="tag mine">${esc(h.rtag)}</span></div></div>`:h.img?`<div class="photo"><img src="${h.img}" alt="${esc(h.tag)}"><span class="tag">${esc(h.tag)}</span></div>`:'') +
     `<div class="row"><h2>${esc(h.name)}</h2></div><p>${esc(h.act)}</p><p class="big">${esc(h.big)}</p>` + (h.more?`<p>${esc(h.more)}</p>`:'') + (h.src?`<div class="src">${esc(h.src)}</div>`:'') +
     `<div class="acts">${h.sleep?'<button class="primary" id="sleepBtn">Lie down</button>':''}${h.game?'<button class="primary" id="gameBtn">Swat them</button>':''}<button class="ghost" id="okBtn">${h.sleep?'Not yet':h.game?'Not now':'Keep looking'}</button></div>`;
   card.hidden=false; $('okBtn').onclick=closeCard; if (h.sleep) $('sleepBtn').onclick=sleep; if (h.game) $('gameBtn').onclick=startFlies; (h.sleep?$('sleepBtn'):h.game?$('gameBtn'):$('okBtn')).focus();
@@ -517,7 +521,7 @@ function updHud(){
 }
 
 /* ---------- FLY KILLER ---------- */
-const bedImg = new Image(); bedImg.src = 'img/living.jpg';
+const bedImg = new Image(); bedImg.src = 'img/real-living.jpg';
 const FLY = { list:[], trail:[], left:0, time:0, done:false, down:false, last:null };
 function startFlies(){
   closeCard(); dock.hidden=true; $('phone').hidden=true; $('toast').hidden=true; S.scene='flies';
@@ -637,6 +641,6 @@ try {
   }
 } catch (e) {}
 updHud(); requestAnimationFrame(frame);
-window.__sim = { S, enterApt, finish, showHome, FLY }; // handy for jumping to a scene while editing
+window.__sim = { S, enterApt, finish, showHome, FLY, HOT, openHot, startFlies }; // handy for jumping to a scene while editing
 })();
 </script>
